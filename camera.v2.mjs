@@ -14,16 +14,22 @@ export function setupCamera({ beforeOpen, review }) {
   function release() {
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
+    preview.onresize = null;
     preview.srcObject = null;
     record.disabled = true;
   }
 
-  function matches(track) {
-    if (!track || track.readyState !== 'live') return false;
-    const s = track.getSettings();
-    return Math.max(s.width, s.height) === +resolution.value &&
-      Math.min(s.width, s.height) === +resolution.value * 9 / 16 &&
-      Math.abs(s.frameRate - Number(fps.value)) <= Number(fps.value) * .005;
+  function cameraFormat(track) {
+    const settings = track.getSettings();
+    const width = preview.videoWidth || settings.width;
+    const height = preview.videoHeight || settings.height;
+    const rate = settings.frameRate;
+    const description = (width && height ? width + ' × ' + height : 'resolution unreported') +
+      ' · ' + (rate > 0 ? rate.toFixed(1) + ' fps' : 'fps unreported');
+    const matches = Math.max(width, height) === +resolution.value &&
+      Math.min(width, height) === +resolution.value * 9 / 16 &&
+      Math.abs(rate - Number(fps.value)) <= Number(fps.value) * .005;
+    return { description, matches };
   }
 
   function configure() {
@@ -48,18 +54,40 @@ export function setupCamera({ beforeOpen, review }) {
             break;
           } catch (err) {
             if (ticket !== generation) return;
-            if (err.name !== 'OverconstrainedError' || w === height) throw err;
+            if (err.name !== 'OverconstrainedError') throw err;
           }
+        }
+        if (!next) {
+          next = await navigator.mediaDevices.getUserMedia({ audio: true, video: {
+            facingMode: {exact:'environment'}, width: {ideal:width}, height: {ideal:height},
+            frameRate: {ideal:rate}
+          } });
         }
         if (ticket !== generation) { next.getTracks().forEach(t => t.stop()); return; }
         stream = next;
         const track = next.getVideoTracks()[0];
-        if (!matches(track)) throw new Error('The camera did not supply the selected resolution and frame rate. Choose another setting.');
         preview.srcObject = next;
         await preview.play();
         if (ticket !== generation) return;
-        const s = track.getSettings();
-        status.textContent = s.width + ' × ' + s.height + ' · ' + s.frameRate.toFixed(1) + ' fps camera input';
+        if (!cameraFormat(track).matches && track.applyConstraints) {
+          const portrait = preview.videoHeight > preview.videoWidth;
+          try {
+            await track.applyConstraints({
+              width: {exact:portrait ? height : width}, height: {exact:portrait ? width : height},
+              frameRate: constraints.frameRate
+            });
+          } catch (err) { if (err.name !== 'OverconstrainedError') throw err; }
+        }
+        if (ticket !== generation) return;
+        const showFormat = () => {
+          if (ticket !== generation || recorder) return;
+          const format = cameraFormat(track);
+          status.textContent = (track.label || 'Rear camera') + ' · ' + format.description +
+          (format.matches ? '' : ' · Selected format unconfirmed. You can record the available feed.');
+          record.textContent = format.matches ? 'Record' : 'Record available format';
+        };
+        preview.onresize = showFormat;
+        showFormat();
         record.disabled = false;
         track.onended = () => {
           if (stream !== next) return;
@@ -99,7 +127,11 @@ export function setupCamera({ beforeOpen, review }) {
       record.disabled = true;
       return;
     }
-    if (!matches(stream?.getVideoTracks()[0])) { configure(); return; }
+    const track = stream?.getVideoTracks()[0];
+    if (!track || track.readyState !== 'live') { configure(); return; }
+    const format = cameraFormat(track);
+    if (!format.matches && !window.confirm('The rear camera reports ' + format.description +
+        '. Record with that feed?')) return;
     const chunks = [];
     try {
       const active = new MediaRecorder(stream, {mimeType:'video/mp4',
@@ -132,7 +164,7 @@ export function setupCamera({ beforeOpen, review }) {
       resolution.disabled = fps.disabled = close.disabled = true;
       record.textContent = 'Stop';
       record.classList.add('recording');
-      status.textContent = 'Recording · ' + resolution.selectedOptions[0].text + ' · ' + fps.value + ' fps selected';
+      status.textContent = 'Recording · ' + format.description;
     } catch (err) { status.textContent = 'Recording could not start. ' + err.message; }
   };
   document.addEventListener('visibilitychange', () => {

@@ -100,6 +100,7 @@ try:
             const stream = canvas.captureStream(fps);
             const clock = setInterval(paint, 1000/fps);
             window.cameraTrack = stream.getVideoTracks()[0];
+            cameraTrack.applyConstraints = async () => { throw new DOMException('unsupported', 'OverconstrainedError'); };
             const stop = cameraTrack.stop.bind(cameraTrack);
             cameraTrack.stop = () => { clearInterval(clock); stop(); };
             return stream;
@@ -111,9 +112,13 @@ try:
         assert page.evaluate("cameraRequests[0].frameRate.ideal") == 60
         assert page.evaluate("cameraRequests[0].facingMode.exact") == "environment"
         page.locator("#camera-fps").select_option("120")
-        page.wait_for_function("document.querySelector('#camera-status').textContent.includes('did not supply')")
-        assert page.locator("#record").is_disabled()
-        assert page.evaluate("cameraTrack.readyState") == "ended"
+        page.wait_for_function("document.querySelector('#camera-status').textContent.includes('Selected format unconfirmed')")
+        assert "640 × 360" in page.locator("#camera-status").inner_text()
+        assert page.locator("#camera-preview").evaluate("(v) => v.videoWidth") == 640
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        page.locator("#record").click()
+        assert page.locator("#record").inner_text() == "Record available format"
+        assert page.evaluate("cameraTrack.readyState") == "live"
         page.locator("#camera-resolution").select_option("1920")
         page.locator("#camera-fps").select_option("30")
         page.wait_for_function("document.querySelector('#camera-status').textContent.includes('1920 × 1080')")
