@@ -1,16 +1,16 @@
-const RELEASE = 'ad1055d0572f48dc';
+const RELEASE = 'e0b68f6fa622a969';
 const HASHES = {
-  "app.v1.mjs": "df59088bd60aa0328dfdc2826665ce829ed7b8dadc8471a78df5133f42d6183c",
+  "app.v1.mjs": "b98e18bb03a9d326bb3413cffe0e7c0e8a8ebebc9808edb2bb9023456f681045",
   "core.v1.mjs": "594cf7bb3e4068aaace43c552ed024b9e1b5b3a9effb0f1c47d43fe5175fb013",
   "frame-worker.v1.mjs": "8afd07df2b192930cb347d081d92cad40b590f52affde2292f89a9335aeacb6a",
   "frames.v1.mjs": "30b96a4094622c7413cd6f64e1e30dad71ff96704146f370702677d4d0c08065",
   "icon-180.png": "9760d8e8cdb9cac990b29275af50dc2f88d0fd26dc4957b7c1ed9754613c59f6",
   "icon-192.png": "8c96732a3873fe95ed9bb804aeafa51b1a73d95407bb02b550515c610fb6aa5e",
   "icon-512.png": "1e18b491d39d0e66214f0e0ab1479fcfc8e32d094231cfff787927b09a9bbbeb",
-  "index.html": "3e304db8044956a2e95af99198f3c9593f306f02e3fe7acbafae8b46b7fef799",
+  "index.html": "f27558f61c7e8e5086b585e1aef7590dcf86f1ce6b7c2793ec3b55aced6cf9e6",
   "logo.v1.svg": "09fa58e0c3badf3e342d4b746dee388ca6e4939b1c5de872c69070c16de0c9de",
   "manifest.webmanifest": "c826c8127e25537fd99e6202f440c7b75c03283b4b3dd6c109714237d74270c8",
-  "styles.v1.css": "82f381e2950d756a15368fc4d48c22e44692e64445bee6b87bee50ddc6b6e856"
+  "styles.v1.css": "b06d8a58ca45993aae67a687265c8e583a061c1f166b661df0819517435ab104"
 };
 const PREFIX = 'apex-video-review:' + self.registration.scope + ':';
 const CACHE = PREFIX + RELEASE;

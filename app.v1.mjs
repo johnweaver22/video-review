@@ -111,6 +111,7 @@ async function openVideo(file, recorded = false) {
   if (state.url) URL.revokeObjectURL(state.url);
   state.opening = false;
   state.format = '';
+  resetZoom();
   state.file = file;
   state.url = nextURL;
   state.frames = null;
@@ -203,6 +204,7 @@ function fitVideo() {
   const frame = $('video-frame');
   frame.style.width = width + 'px';
   frame.style.height = width / ratio + 'px';
+  applyZoom();
   resizeCanvas();
 }
 new ResizeObserver(fitVideo).observe($('stage'));
@@ -344,8 +346,69 @@ $('fine-scrub').addEventListener('keydown', event => {
   }
 });
 
+const viewport = $('video-frame');
+const layer = $('zoom-layer');
+const touches = new Map();
+let zoom = 1, panX = 0, panY = 0;
+let gesture = null;
+
+function applyZoom() {
+  panX = clamp(panX, viewport.clientWidth * (1 - zoom), 0);
+  panY = clamp(panY, viewport.clientHeight * (1 - zoom), 0);
+  layer.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')';
+  $('zoom-reset').hidden = zoom === 1;
+}
+function resetZoom() {
+  touches.clear();
+  gesture = null;
+  zoom = 1;
+  panX = panY = 0;
+  applyZoom();
+}
+$('zoom-reset').addEventListener('click', resetZoom);
+
+function geometry() {
+  const [a, b = a] = touches.values();
+  const rect = viewport.getBoundingClientRect();
+  return { x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top,
+    distance: Math.hypot(a.x - b.x, a.y - b.y) };
+}
+function beginGesture() {
+  gesture = null;
+  if (touches.size === 2 || (touches.size === 1 && zoom > 1 && !state.draw)) {
+    gesture = { ...geometry(), zoom, panX, panY };
+    state.stroke = null;
+    renderDrawing();
+  }
+}
+viewport.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' || event.target.closest('button')) return;
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  beginGesture();
+  if (gesture) {
+    viewport.setPointerCapture(event.pointerId);
+    event.stopPropagation();
+  }
+}, true);
+viewport.addEventListener('pointermove', event => {
+  if (!touches.has(event.pointerId)) return;
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (!gesture) return;
+  const current = geometry();
+  zoom = gesture.distance ? clamp(gesture.zoom * current.distance / gesture.distance, 1, 8) : gesture.zoom;
+  panX = current.x - (gesture.x - gesture.panX) * zoom / gesture.zoom;
+  panY = current.y - (gesture.y - gesture.panY) * zoom / gesture.zoom;
+  applyZoom();
+  event.stopPropagation();
+}, true);
+for (const type of ['pointerup', 'pointercancel']) {
+  viewport.addEventListener(type, event => {
+    if (touches.delete(event.pointerId)) beginGesture();
+  }, true);
+}
+
 function resizeCanvas() {
-  const bounds = canvas.getBoundingClientRect();
+  const bounds = viewport.getBoundingClientRect();
   const scale = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = Math.max(1, Math.round(bounds.width * scale));
   canvas.height = Math.max(1, Math.round(bounds.height * scale));
@@ -353,7 +416,7 @@ function resizeCanvas() {
 }
 function renderDrawing() {
   context.clearRect(0, 0, canvas.width, canvas.height);
-  const bounds = canvas.getBoundingClientRect();
+  const bounds = viewport.getBoundingClientRect();
   const scale = canvas.width / Math.max(1, bounds.width);
   for (const stroke of state.stroke ? state.strokes.concat(state.stroke) : state.strokes) {
     const first = stroke.points[0];
@@ -438,145 +501,21 @@ async function acquireWakeLock() {
   try { state.wakeLock = await navigator.wakeLock.request('screen'); } catch {}
 }
 
-let stream = null;
-let recorder = null;
-let recordingChunks = [];
-let cameraRequest = 0;
-let recordingStart = 0;
-let recordingTick = null;
-const cameraDialog = $('camera-dialog');
-
-async function startCamera() {
-  const request = ++cameraRequest;
-  stopStream();
-  $('record').disabled = true;
-  $('camera-status').textContent = 'Opening camera…';
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    $('camera-status').textContent = 'Use iPad camera to record a clip.';
-    return;
-  }
-  const mode = $('camera-mode').value;
-  let constraints = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
-  if (mode === '4k') {
-    constraints = { facingMode: { ideal: 'environment' }, width: { exact: 3840 },
-      height: { exact: 2160 }, frameRate: { exact: 60 } };
-  } else if (mode === '120') {
-    constraints = { facingMode: { ideal: 'environment' }, width: { exact: 1920 },
-      height: { exact: 1080 }, frameRate: { exact: 120 } };
-  }
-  try {
-    const nextStream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
-    if (request !== cameraRequest || !cameraDialog.open) {
-      nextStream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    stream = nextStream;
-    const track = stream.getVideoTracks()[0];
-    const settings = track.getSettings();
-    $('camera-preview').srcObject = stream;
-    await $('camera-preview').play();
-    $('camera-status').textContent = (settings.width || '?') + ' × ' +
-      (settings.height || '?') + ' · ' + Math.round(settings.frameRate || 0) + ' fps';
-    $('record').disabled = false;
-    track.addEventListener('ended', () => {
-      if (recorder?.state === 'recording') recorder.stop();
-    });
-    acquireWakeLock();
-  } catch (error) {
-    if (request !== cameraRequest) return;
-    $('camera-status').textContent = error.name === 'OverconstrainedError'
-      ? 'This format is unavailable in the browser. Choose Auto or use iPad camera.'
-      : 'Camera access is unavailable. Use iPad camera or import a clip.';
-  }
-}
-
-function stopStream() {
-  stream?.getTracks().forEach(track => track.stop());
-  stream = null;
-  $('camera-preview').srcObject = null;
-}
 for (const id of ['open-camera', 'empty-record']) {
   $(id).addEventListener('click', () => {
     video.pause();
-    cameraDialog.showModal();
-    startCamera();
+    $('camera-input').click();
   });
 }
-$('camera-mode').addEventListener('change', startCamera);
-cameraDialog.addEventListener('close', () => {
-  cameraRequest++;
-  stopStream();
-});
-cameraDialog.addEventListener('cancel', event => {
-  if (recorder?.state === 'recording') event.preventDefault();
-});
-$('system-camera').addEventListener('click', () => {
-  cameraDialog.close();
-  $('camera-input').click();
-});
 
-function resetRecordControls() {
-  clearInterval(recordingTick);
-  recordingTick = null;
-  $('camera-mode').disabled = false;
-  $('camera-close').disabled = false;
-  $('system-camera').disabled = false;
-  $('record').classList.remove('recording');
-  $('record').textContent = 'Record';
-  $('record').disabled = !stream;
-}
-
-$('record').addEventListener('click', () => {
-  if (recorder?.state === 'recording') {
-    recorder.stop();
-    $('record').disabled = true;
-    $('camera-status').textContent = 'Finishing clip…';
-    return;
-  }
-  if (!stream) return;
-  recordingChunks = [];
-  const type = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(value => MediaRecorder.isTypeSupported(value));
-  const settings = stream.getVideoTracks()[0].getSettings();
-  const bitrate = settings.width >= 3840 ? 50_000_000 : 20_000_000;
-  try {
-    recorder = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: bitrate });
-    let failed = false;
-    recorder.ondataavailable = event => { if (event.data.size) recordingChunks.push(event.data); };
-    recorder.onerror = () => {
-      failed = true;
-      notify('Recording was interrupted. Save any playable part before continuing.');
-    };
-    recorder.onstop = () => {
-      const mimeType = recorder.mimeType || type || 'video/mp4';
-      const blob = new Blob(recordingChunks, { type: mimeType });
-      recordingChunks = [];
-      resetRecordControls();
-      cameraDialog.close();
-      if (!blob.size) {
-        notify('The camera did not produce a video. Try recording with iPad camera.');
-        return;
-      }
-      const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
-      const filename = 'Apex-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + extension;
-      openVideo(new File([blob], filename, { type: mimeType }), true).then(() => {
-        if (failed) notify('Recording was interrupted. Check and save any usable part.');
-        else notify('Clip ready. Use Save recording to keep a copy before closing the app.');
-      });
-    };
-    recorder.start(1000);
-    $('camera-mode').disabled = true;
-    $('camera-close').disabled = true;
-    $('system-camera').disabled = true;
-    $('record').textContent = 'Stop';
-    $('record').classList.add('recording');
-    recordingStart = performance.now();
-    recordingTick = setInterval(() => {
-      $('camera-status').textContent = 'Recording · ' + formatTime((performance.now() - recordingStart) / 1000);
-    }, 200);
-  } catch {
-    resetRecordControls();
-    $('camera-status').textContent = 'This browser could not record this format. Use iPad camera.';
-  }
+document.addEventListener('keydown', event => {
+  if (!state.ready || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+      document.querySelector('dialog[open]') ||
+      event.target.closest('input:not([type=range]),select,textarea,[contenteditable=true]')) return;
+  if (event.code !== 'Space' && event.key !== ' ' && event.key !== 'MediaPlayPause') return;
+  event.preventDefault();
+  if (!event.repeat) $('play').click();
 });
 
 $('save-recording').addEventListener('click', async () => {
@@ -604,10 +543,7 @@ window.addEventListener('beforeunload', event => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     video.pause();
-    if (recorder?.state === 'recording') recorder.stop();
-    else stopStream();
   } else {
-    if (cameraDialog.open && !stream) startCamera();
     if (state.ready) acquireWakeLock();
   }
 });
@@ -637,8 +573,8 @@ async function installOffline() {
       if (applyingUpdate) location.reload();
     });
     $('update-app').addEventListener('click', () => {
-      if (!video.paused || recorder?.state === 'recording') {
-        notify('Pause the video and finish recording before updating.');
+      if (!video.paused) {
+        notify('Pause the video before updating.');
         return;
       }
       if (state.file && !confirm('Apply the update? Save any recording first. The current review will close.')) return;

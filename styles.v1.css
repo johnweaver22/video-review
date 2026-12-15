@@ -115,3 +115,7 @@ dialog li { margin-bottom: 8px; }
 }
 
 @media (max-height: 580px) { body { overflow-y: auto; min-height: 580px; } }
+
+#video-frame { touch-action: none; user-select: none; -webkit-user-select: none; }
+#zoom-layer { position: absolute; inset: 0; transform-origin: 0 0; }
+#zoom-reset { position: absolute; right: 8px; top: 8px; }

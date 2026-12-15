@@ -44,9 +44,12 @@
           </div>
         </div>
         <div id="video-frame" hidden>
-          <video id="review-video" playsinline webkit-playsinline preload="metadata" disablepictureinpicture></video>
+          <div id="zoom-layer">
+            <video id="review-video" playsinline webkit-playsinline preload="metadata" disablepictureinpicture></video>
+            <canvas id="drawing-canvas" aria-label="Draw on video with finger or Apple Pencil"></canvas>
+          </div>
           <img class="watermark" src="./logo.v1.svg" alt="" aria-hidden="true">
-          <canvas id="drawing-canvas" aria-label="Draw on video with finger or Apple Pencil"></canvas>
+          <button id="zoom-reset" hidden>Reset zoom</button>
           <span id="seeking" class="seek-status" hidden>Seeking</span>
         </div>
       </div>
@@ -117,27 +120,6 @@
     </section>
   </main>
 
-  <dialog id="camera-dialog">
-    <form method="dialog" class="dialog-header">
-      <h2>Record a clip</h2>
-      <button id="camera-close" aria-label="Close camera">Close</button>
-    </form>
-    <video id="camera-preview" autoplay muted playsinline webkit-playsinline></video>
-    <div class="camera-controls">
-      <label>Capture
-        <select id="camera-mode">
-          <option value="auto">Auto</option>
-          <option value="4k">4K / 60 fps</option>
-          <option value="120">1080p / 120 fps</option>
-        </select>
-      </label>
-      <span id="camera-status" role="status">Opening camera</span>
-      <button id="record" class="primary" disabled>Record</button>
-      <button id="system-camera">Use iPad camera</button>
-    </div>
-    <p class="hint">Available formats depend on the browser. You can also film in Camera and import the original clip. Recording here is silent.</p>
-  </dialog>
-
   <dialog id="help-dialog">
     <form method="dialog" class="dialog-header">
       <h2>Poolside video review</h2>
@@ -152,8 +134,10 @@
     </ol>
     <h3>Time a turn</h3>
     <p>Pause at wall contact and press Start. Scrub to the 10 m frame and press Stop. The clock measures video time, including when you change playback speed.</p>
+    <p>Press Space to play or pause. Pinch the video to zoom and drag to pan. In Draw mode, use two fingers to move the view.</p>
     <p>Drag the timeline to find a section. Drag Fine scrub for smaller movements, then use the arrow buttons. MP4 and MOV clips have their frame timing read locally when possible. Other formats offer a step size selector.</p>
     <h3>Your clips</h3>
+    <p>Record video opens the device camera picker. For 4K at 60 fps, choose that format in the iPad Camera app and import the clip if the picker does not offer it.</p>
     <p>Videos stay on this device. Imported originals retain their resolution and encoding. Select a clip from Photos or Files again when reopening the app. Download any cloud-only video before going offline.</p>
     <p>Use Save recording to keep a clip made here. Drawings and stopwatch marks belong to the open review session. Drawings stay over the screen as you scrub.</p>
     <p>Hundredths are display precision. At 60 fps, frames are about 0.017 seconds apart. At 120 fps, they are about 0.008 seconds apart. Browser seeking and video compression can affect the displayed frame.</p>

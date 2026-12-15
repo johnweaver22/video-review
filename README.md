@@ -23,9 +23,9 @@ The app and all its code, icons and drawing tools are cached locally. There are 
 
 Source timing is read from supported MP4/MOV sample tables, including composition offsets and edit lists. Other formats, fragmented recordings and oversized timing tables offer a source frame rate selector for approximate steps. Browser seeking and codec behaviour can affect which frame is displayed. Hundredths on the clock do not add source-frame precision.
 
-4K/60 and 1080p/120 imports depend on the iPad’s decoder and the file codec. 6K/120 is best effort. Browser camera formats can be lower than the Camera app’s formats. The camera panel requests 4K/60 or 1080p/120 when selected, reports the actual capture settings and offers an iPad camera fallback. Capture here is silent.
+4K/60 and 1080p/120 imports depend on the iPad’s decoder and the file codec. 6K/120 is best effort. Record video opens the system video capture picker. iPadOS chooses its capture controls. To select 4K/60 when the picker omits format controls, film in Camera and import the saved video.
 
-An imported clip can be selected again when reopening the app. Drawings and timing marks last for the current review. In-app recordings use browser memory. Use Save recording to keep a copy before leaving or switching clips. For longer or high bitrate footage, record in Camera and import the file.
+An imported clip can be selected again when reopening the app. Drawings and timing marks last for the current review. Use Space to play or pause. Pinch the review to zoom and drag to pan. Use Save recording to keep a copy before leaving or switching clips. For longer or high bitrate footage, record in Camera and import the file.
 
 ## Verification
 

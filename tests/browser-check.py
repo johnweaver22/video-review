@@ -48,9 +48,9 @@ try:
         page.locator('[data-speed="0.1"]').click()
         assert page.locator("#review-video").evaluate("(v) => v.playbackRate") == 0.1
         page.locator("#timer-toggle").click()
-        page.locator("#play").click()
+        page.keyboard.press("Space")
         page.wait_for_timeout(1200)
-        page.locator("#play").click()
+        page.keyboard.press("Space")
         elapsed = float(page.locator("#elapsed").inner_text().split(":")[1])
         assert 0.09 < elapsed < 0.25, elapsed
         print("PASS clock follows video time at 10 percent playback")
@@ -80,16 +80,21 @@ try:
         assert not errors, errors
         print("PASS offline reload, video import and local frame indexing")
 
-        context.set_offline(False)
-        page.locator("#open-camera").click()
-        page.wait_for_function("!document.querySelector('#record').disabled")
-        page.locator("#record").click()
-        page.wait_for_timeout(1200)
-        page.locator("#record").click()
-        page.wait_for_function("document.querySelector('#notice').textContent.includes('Clip ready')")
-        assert page.locator("#save-recording").is_visible()
+        with page.expect_file_chooser() as chooser:
+            page.locator("#open-camera").click()
+        assert chooser.value.element.get_attribute("capture") == "environment"
+        chooser.value.set_files(str(clip))
+        page.locator("#save-recording").wait_for(state="visible")
+        frame = page.locator("#video-frame").bounding_box()
+        x = frame["x"] + frame["width"] / 2
+        y = frame["y"] + frame["height"] / 2
+        client = context.new_cdp_session(page)
+        for action, gap in [("touchStart", 20), ("touchMove", 65), ("touchEnd", 0)]:
+            points = [{"x": x-gap, "y": y, "id": 1}, {"x": x+gap, "y": y, "id": 2}] if gap else []
+            client.send("Input.dispatchTouchEvent", {"type": action, "touchPoints": points})
+        page.locator("#zoom-reset").click()
+        assert page.locator("#zoom-reset").is_hidden()
         assert not errors, errors
-        print("PASS browser camera recording and save control")
         browser.close()
 finally:
     server.shutdown()
