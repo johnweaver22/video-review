@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameTable, formatTime, VideoStopwatch } from '../docs/core.v1.mjs';
-import { readMovieFrames } from '../docs/frames.v1.mjs';
+import { FrameTable, formatTime, VideoStopwatch } from '../core.v1.mjs';
+import { readMovieFrames } from '../frames.v1.mjs';
 
 test('stopwatch measures video time through slow motion, pause and scrub', () => {
   const clock = new VideoStopwatch();

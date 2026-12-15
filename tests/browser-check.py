@@ -11,7 +11,7 @@ root = pathlib.Path(__file__).resolve().parents[1]
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{server.server_port}/docs/"
+url = f"http://127.0.0.1:{server.server_port}/"
 
 try:
     with tempfile.TemporaryDirectory() as scratch, sync_playwright() as playwright:
@@ -35,9 +35,11 @@ try:
         page.locator("#file-input").set_input_files(str(clip))
         page.wait_for_function("document.querySelector('#frame-message').textContent === 'Source frame timing loaded'")
         page.locator("#timer-toggle").click()
-        for _ in range(6):
+        for step in range(6):
             page.locator("#next-frame").click()
             page.wait_for_function("!document.querySelector('#next-frame').disabled")
+            print("Frame", step + 1, page.locator("#review-video").evaluate("(v) => v.currentTime"),
+                  page.locator("#elapsed").inner_text(), flush=True)
         page.locator("#timer-toggle").click()
         assert page.locator("#elapsed").inner_text() == "00:00.05", page.locator("#elapsed").inner_text()
         print("PASS six 120 fps source frames measure 0.05 seconds")

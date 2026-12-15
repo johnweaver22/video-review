@@ -1,6 +1,6 @@
-const RELEASE = '64971a040a14b53f';
+const RELEASE = 'ad1055d0572f48dc';
 const HASHES = {
-  "app.v1.mjs": "5993292b5d1f96415a922d75c2adec888e0dca698ffcdacfe6158289facff0c3",
+  "app.v1.mjs": "df59088bd60aa0328dfdc2826665ce829ed7b8dadc8471a78df5133f42d6183c",
   "core.v1.mjs": "594cf7bb3e4068aaace43c552ed024b9e1b5b3a9effb0f1c47d43fe5175fb013",
   "frame-worker.v1.mjs": "8afd07df2b192930cb347d081d92cad40b590f52affde2292f89a9335aeacb6a",
   "frames.v1.mjs": "30b96a4094622c7413cd6f64e1e30dad71ff96704146f370702677d4d0c08065",

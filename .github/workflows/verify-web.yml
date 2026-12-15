@@ -3,7 +3,13 @@ name: Verify video review
 on:
   push:
     paths:
-      - 'docs/**'
+      - '*.mjs'
+      - '*.css'
+      - '*.html'
+      - '*.svg'
+      - '*.png'
+      - 'manifest.webmanifest'
+      - 'sw.js'
       - 'scripts/build-offline.py'
       - 'tests/**'
       - '.github/workflows/verify-web.yml'
@@ -25,11 +31,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify timing and source frame parsing
-        run: node --test tests/review.test.mjs
+        run: node --test tests/review.test.mjs tests/offline.test.mjs
       - name: Verify complete offline release
         run: |
           python3 scripts/build-offline.py
-          git diff --exit-code -- docs/sw.js
+          git diff --exit-code -- sw.js
       - name: Install browser checks
         run: |
           python3 -m pip install playwright

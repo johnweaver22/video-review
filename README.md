@@ -4,7 +4,7 @@ Swimming video review for iPad. The web app installs from Safari to the Home Scr
 
 ## Publish and install
 
-In this repository’s Settings → Pages, choose **Deploy from a branch**, **main**, and **/docs**, then Save.
+In this repository’s Settings → Pages, choose **Deploy from a branch**, **main**, and **/(root)**, then Save.
 
 After the Pages deployment succeeds, open https://johnweaver22.github.io/video-review/ in iPad Safari. Choose Share → Add to Home Screen → Open as Web App → Add. Open the installed app online once and wait for **Offline ready**. Test it in Airplane Mode before poolside use.
 
@@ -32,7 +32,7 @@ An imported clip can be selected again when reopening the app. Drawings and timi
 Run the timing and MP4 parsing checks with Node 22 or later.
 
 ```sh
-node --test tests/review.test.mjs
+node --test tests/review.test.mjs tests/offline.test.mjs
 ```
 
 The GitHub Actions workflow also checks the offline release and exercises the review screen, source frame stepping, slow motion clock, drawing, rotation, camera and offline reopening in Chromium. The browser script needs Python, Playwright, Chromium and FFmpeg. Actual iPad Safari camera formats and playback performance require a device check.

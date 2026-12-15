@@ -4,8 +4,13 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[1] / "docs"
-assets = sorted(path for path in root.iterdir() if path.is_file() and path.name not in {"sw.js", ".nojekyll"})
+root = Path(__file__).resolve().parents[1]
+names = [
+    "index.html", "styles.v1.css", "app.v1.mjs", "core.v1.mjs",
+    "frame-worker.v1.mjs", "frames.v1.mjs", "logo.v1.svg", "manifest.webmanifest",
+    "icon-180.png", "icon-192.png", "icon-512.png",
+]
+assets = [root / name for name in sorted(names)]
 hashes = {path.name: sha256(path.read_bytes()).hexdigest() for path in assets}
 release = sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()[:16]
 worker = r"""const RELEASE = '__RELEASE__';

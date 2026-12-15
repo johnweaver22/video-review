@@ -7,7 +7,7 @@ const context = canvas.getContext('2d');
 const stopwatch = new VideoStopwatch();
 const state = {
   file: null, url: null, ready: false, rate: 1, frames: null, worker: null,
-  displayedTime: null, seekTarget: null, seekQueued: null, seekBusy: false,
+  displayedTime: null, selectedFrame: null, seekTarget: null, seekQueued: null, seekBusy: false,
   draw: false, ink: '#ff3347', width: 4, strokes: [], stroke: null,
   recorded: false, saved: false, fineOrigin: null, wakeLock: null, format: '', opening: false
 };
@@ -29,7 +29,7 @@ function setDrawing(enabled) {
 
 function reviewTime() {
   if (!video.paused) return video.currentTime;
-  return state.displayedTime ?? state.frames?.atOrBefore(video.currentTime) ?? video.currentTime;
+  return state.selectedFrame ?? state.displayedTime ?? state.frames?.atOrBefore(video.currentTime) ?? video.currentTime;
 }
 
 function repaint() {
@@ -115,6 +115,7 @@ async function openVideo(file, recorded = false) {
   state.url = nextURL;
   state.frames = null;
   state.displayedTime = null;
+  state.selectedFrame = null;
   state.seekTarget = null;
   state.seekQueued = null;
   state.seekBusy = false;
@@ -211,7 +212,14 @@ function requestSeek(time, exact = false) {
   video.pause();
   const target = clamp(time, 0, video.duration);
   state.seekTarget = target;
-  state.seekQueued = { time: exact && state.frames ? state.frames.atOrBefore(target) : target };
+  const frame = exact && state.frames ? state.frames.atOrBefore(target) : null;
+  const next = frame === null ? 0 : state.frames.step(frame, 1);
+  const interval = next > frame ? next - frame : video.duration - (frame ?? 0);
+  const inset = Math.min(0.0001, Math.max(0.0000001, interval * 0.01));
+  state.seekQueued = {
+    time: frame === null ? target : Math.min(video.duration, frame + inset),
+    frameTime: frame
+  };
   state.displayedTime = null;
   pumpSeek();
   repaint();
@@ -223,6 +231,7 @@ function pumpSeek() {
   state.seekQueued = null;
   state.seekBusy = true;
   const before = video.currentTime;
+  state.selectedFrame = request.frameTime;
   video.currentTime = request.time;
   if (!video.seeking && Math.abs(before - request.time) < 0.000001) {
     queueMicrotask(finishSeek);
@@ -242,6 +251,7 @@ video.addEventListener('seeked', finishSeek);
 video.addEventListener('timeupdate', repaint);
 video.addEventListener('pause', repaint);
 video.addEventListener('play', () => {
+  state.selectedFrame = null;
   setDrawing(false);
   repaint();
   acquireWakeLock();
@@ -323,7 +333,7 @@ function stepFrame(direction) {
   const target = state.frames
     ? state.frames.step(time, direction)
     : time + direction / Number($('fps').value);
-  requestSeek(target);
+  requestSeek(target, Boolean(state.frames));
 }
 $('previous-frame').addEventListener('click', () => stepFrame(-1));
 $('next-frame').addEventListener('click', () => stepFrame(1));
