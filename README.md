@@ -1,21 +1,48 @@
 # Apex Video Review
 
-A native iPad app for reviewing swimming footage. iPadOS 17 and later.
+Swimming video review for iPad. The web app installs from Safari to the Home Screen and saves its app files for offline use.
 
-## Run on an iPad
+## Publish and install
 
-1. On a Mac with Xcode 16 or later, open `ApexVideoReview.xcodeproj`.
-2. Under the app target’s **Signing & Capabilities**, select your signing team. If needed, change the bundle identifier to one available to your team.
-3. Select your connected iPad and Run. Use a physical iPad for recording and performance checks.
+In this repository’s Settings → Pages, choose **Deploy from a branch**, **main**, and **/docs**, then Save.
 
-## Poolside review
+After the Pages deployment succeeds, open https://johnweaver22.github.io/video-review/ in iPad Safari. Choose Share → Add to Home Screen → Open as Web App → Add. Open the installed app online once and wait for **Offline ready**. Test it in Airplane Mode before poolside use.
 
-- Import from Photos or Files, or record with the rear camera. The camera offers 4K/60 and 1080p/120 when the device exposes those formats. In-app recording is silent. Use the share button to save the original recording to Files or Photos before switching clips.
-- Play at 100%, 50%, 40%, 30%, 20% or 10%. Drag the main timeline to move across the clip. Drag **Fine scrub** left or right for smaller changes, then use the frame buttons to find the event.
-- For a turn measurement, pause at wall contact, press **Start**, scrub forward to the 10 m frame, then press **Stop**. **Reset** clears the stopwatch. Pausing the video pauses the clock. It follows the video’s media time at every speed. The display shows hundredths, while measurement precision depends on the source frames.
-- Tap the pencil or select a line colour or width to draw over the video. Drawings apply to the current review and are cleared when a different clip is loaded. The Apex watermark is a semitransparent overlay inside the video frame.
-- Files imports copy the source without re-encoding. Photos imports request the current representation. Photos-edited clips may already contain retimed sections. 6K/120 decoding depends on the source file and the iPad. The app has no automatic proxy conversion.
+## Review controls
 
-## First device check
+- Import a local video from Photos or Files, or record with the camera. Imported clips use their original file without re-encoding or downsampling.
+- Playback speeds are 100%, 50%, 40%, 30%, 20% and 10%.
+- The stopwatch follows video time and displays hundredths. Pause at wall contact, press Start, scrub to 10 m and press Stop. Reset clears it.
+- Drag the main timeline to move through a clip. Drag Fine scrub for smaller changes. The arrow buttons use source presentation timestamps when available.
+- Draw with a finger or Apple Pencil. Choose red, dark blue or yellow, and one of three widths. Undo and Clear remove drawings.
+- The supplied Apex Swimming logo appears inside the video frame as a semitransparent watermark.
 
-Record and review one clip in each camera mode. Import a known 120 fps MOV, step six frames between stopwatch markers and check for about 0.05 seconds. Repeat at 50% and 10%. Scrub in both directions and check that drawing and the watermark sit inside landscape and portrait footage.
+## Offline use and video quality
+
+The app and all its code, icons and drawing tools are cached locally. There are no external fonts or CDN dependencies. Videos are processed on the device. Download cloud-only videos into Photos or Files before going offline.
+
+Source timing is read from supported MP4/MOV sample tables, including composition offsets and edit lists. Other formats, fragmented recordings and oversized timing tables offer a source frame rate selector for approximate steps. Browser seeking and codec behaviour can affect which frame is displayed. Hundredths on the clock do not add source-frame precision.
+
+4K/60 and 1080p/120 imports depend on the iPad’s decoder and the file codec. 6K/120 is best effort. Browser camera formats can be lower than the Camera app’s formats. The camera panel requests 4K/60 or 1080p/120 when selected, reports the actual capture settings and offers an iPad camera fallback. Capture here is silent.
+
+An imported clip can be selected again when reopening the app. Drawings and timing marks last for the current review. In-app recordings use browser memory. Use Save recording to keep a copy before leaving or switching clips. For longer or high bitrate footage, record in Camera and import the file.
+
+## Verification
+
+Run the timing and MP4 parsing checks with Node 22 or later.
+
+```sh
+node --test tests/review.test.mjs
+```
+
+The GitHub Actions workflow also checks the offline release and exercises the review screen, source frame stepping, slow motion clock, drawing, rotation, camera and offline reopening in Chromium. The browser script needs Python, Playwright, Chromium and FFmpeg. Actual iPad Safari camera formats and playback performance require a device check.
+
+After changing the web app, regenerate the checked offline asset hashes.
+
+```sh
+python3 scripts/build-offline.py
+```
+
+## Xcode project
+
+The Swift iPad implementation is in `ApexVideoReview.xcodeproj` and `ApexVideoReview/`. It uses AVFoundation and needs Xcode on a Mac and an Apple signing team for installation.

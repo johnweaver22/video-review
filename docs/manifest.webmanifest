@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Apex Swimming Video Review",
+  "short_name": "Apex Review",
+  "description": "Poolside swimming video review, slow motion, drawing and timing.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081522",
+  "theme_color": "#081522",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

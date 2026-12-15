@@ -1,0 +1,40 @@
+name: Verify video review
+
+on:
+  push:
+    paths:
+      - 'docs/**'
+      - 'scripts/build-offline.py'
+      - 'tests/**'
+      - '.github/workflows/verify-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify timing and source frame parsing
+        run: node --test tests/review.test.mjs
+      - name: Verify complete offline release
+        run: |
+          python3 scripts/build-offline.py
+          git diff --exit-code -- docs/sw.js
+      - name: Install browser checks
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+      - name: Verify iPad layout, video controls and offline use
+        run: python3 tests/browser-check.py

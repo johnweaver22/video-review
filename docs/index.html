@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081522">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Apex Review">
+  <meta name="description" content="Poolside video review, slow motion, stopwatch and drawing.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="./logo.v1.svg">
+  <link rel="stylesheet" href="./styles.v1.css">
+  <title>Apex Video Review</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./logo.v1.svg" alt="Apex Swimming" width="96" height="48">
+      <h1>Video Review</h1>
+    </div>
+    <div class="header-actions">
+      <span id="offline-status" class="status" role="status">Preparing offline use</span>
+      <button id="update-app" hidden>Update ready</button>
+      <button id="save-recording" hidden>Save recording</button>
+      <button id="import-video">Import video</button>
+      <button id="open-camera" class="primary">Record video</button>
+      <button id="help-open" class="icon-button" aria-label="Help and install instructions">?</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="notice" role="status" hidden></div>
+    <section class="workspace" aria-label="Video review">
+      <div id="stage" class="stage">
+        <div id="empty-state" class="empty-state">
+          <img src="./logo.v1.svg" width="160" height="80" alt="">
+          <h2>Bring the swim into focus</h2>
+          <p>Import a clip or record a video to start your review.</p>
+          <div class="empty-actions">
+            <button id="empty-import">Import video</button>
+            <button id="empty-record" class="primary">Record video</button>
+          </div>
+        </div>
+        <div id="video-frame" hidden>
+          <video id="review-video" playsinline webkit-playsinline preload="metadata" disablepictureinpicture></video>
+          <img class="watermark" src="./logo.v1.svg" alt="" aria-hidden="true">
+          <canvas id="drawing-canvas" aria-label="Draw on video with finger or Apple Pencil"></canvas>
+          <span id="seeking" class="seek-status" hidden>Seeking</span>
+        </div>
+      </div>
+      <aside class="drawing-tools" aria-label="Drawing tools">
+        <button id="draw-toggle" aria-pressed="false" title="Draw with finger or Pencil">Draw</button>
+        <fieldset class="swatches">
+          <legend>Colour</legend>
+          <button data-colour="#ff3347" class="swatch red selected" aria-label="Red" aria-pressed="true"></button>
+          <button data-colour="#0a2e6e" class="swatch blue" aria-label="Dark blue" aria-pressed="false"></button>
+          <button data-colour="#ffdb24" class="swatch yellow" aria-label="Yellow" aria-pressed="false"></button>
+        </fieldset>
+        <fieldset class="widths">
+          <legend>Width</legend>
+          <button data-width="2" aria-label="Thin line" aria-pressed="false"><span style="height:2px"></span></button>
+          <button data-width="4" class="selected" aria-label="Medium line" aria-pressed="true"><span style="height:4px"></span></button>
+          <button data-width="7" aria-label="Thick line" aria-pressed="false"><span style="height:7px"></span></button>
+        </fieldset>
+        <button id="undo" disabled>Undo</button>
+        <button id="clear-drawing" disabled>Clear</button>
+      </aside>
+    </section>
+
+    <section id="transport" class="transport" aria-label="Playback and timing">
+      <div class="clip-details">
+        <output id="video-position">00:00.00 / 00:00.00</output>
+        <span id="clip-info">Choose a video</span>
+      </div>
+      <input id="timeline" type="range" min="0" max="1" step="any" value="0" aria-label="Video timeline" disabled>
+      <div id="fine-scrub" class="fine-scrub" role="slider" tabindex="0" aria-label="Fine scrub" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true">
+        <span aria-hidden="true">↔</span> Fine scrub
+      </div>
+      <div class="bottom-controls">
+        <div class="playback">
+          <button id="previous-frame" aria-label="Previous frame" disabled>‹</button>
+          <button id="play" class="primary" aria-label="Play" disabled>Play</button>
+          <button id="next-frame" aria-label="Next frame" disabled>›</button>
+        </div>
+        <div class="speeds" role="group" aria-label="Playback speed">
+          <button data-speed="1" class="selected" aria-pressed="true">100%</button>
+          <button data-speed="0.5" aria-pressed="false">50%</button>
+          <button data-speed="0.4" aria-pressed="false">40%</button>
+          <button data-speed="0.3" aria-pressed="false">30%</button>
+          <button data-speed="0.2" aria-pressed="false">20%</button>
+          <button data-speed="0.1" aria-pressed="false">10%</button>
+        </div>
+        <div class="stopwatch">
+          <div>
+            <span class="timer-label">STOPWATCH</span>
+            <output id="elapsed" aria-label="Stopwatch elapsed time">00:00.00</output>
+          </div>
+          <button id="timer-toggle" class="primary" disabled>Start</button>
+          <button id="timer-reset" aria-label="Reset stopwatch" disabled>Reset</button>
+        </div>
+      </div>
+      <div id="frame-status" class="frame-status" hidden>
+        <span id="frame-message"></span>
+        <label id="manual-fps" hidden>Step size
+          <select id="fps">
+            <option value="25">25 fps</option>
+            <option value="30">30 fps</option>
+            <option value="50">50 fps</option>
+            <option value="60" selected>60 fps</option>
+            <option value="120">120 fps</option>
+            <option value="240">240 fps</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="camera-dialog">
+    <form method="dialog" class="dialog-header">
+      <h2>Record a clip</h2>
+      <button id="camera-close" aria-label="Close camera">Close</button>
+    </form>
+    <video id="camera-preview" autoplay muted playsinline webkit-playsinline></video>
+    <div class="camera-controls">
+      <label>Capture
+        <select id="camera-mode">
+          <option value="auto">Auto</option>
+          <option value="4k">4K / 60 fps</option>
+          <option value="120">1080p / 120 fps</option>
+        </select>
+      </label>
+      <span id="camera-status" role="status">Opening camera</span>
+      <button id="record" class="primary" disabled>Record</button>
+      <button id="system-camera">Use iPad camera</button>
+    </div>
+    <p class="hint">Available formats depend on the browser. You can also film in Camera and import the original clip. Recording here is silent.</p>
+  </dialog>
+
+  <dialog id="help-dialog">
+    <form method="dialog" class="dialog-header">
+      <h2>Poolside video review</h2>
+      <button aria-label="Close help">Close</button>
+    </form>
+    <h3>Install on iPad</h3>
+    <ol>
+      <li>Open this link in Safari while online.</li>
+      <li>Share → Add to Home Screen → Open as Web App → Add.</li>
+      <li>Open the Home Screen app online once and wait for <strong>Offline ready</strong>.</li>
+      <li>Try it in Airplane Mode before using it poolside.</li>
+    </ol>
+    <h3>Time a turn</h3>
+    <p>Pause at wall contact and press Start. Scrub to the 10 m frame and press Stop. The clock measures video time, including when you change playback speed.</p>
+    <p>Drag the timeline to find a section. Drag Fine scrub for smaller movements, then use the arrow buttons. MP4 and MOV clips have their frame timing read locally when possible. Other formats offer a step size selector.</p>
+    <h3>Your clips</h3>
+    <p>Videos stay on this device. Imported originals retain their resolution and encoding. Select a clip from Photos or Files again when reopening the app. Download any cloud-only video before going offline.</p>
+    <p>Use Save recording to keep a clip made here. Drawings and stopwatch marks belong to the open review session. Drawings stay over the screen as you scrub.</p>
+    <p>Hundredths are display precision. At 60 fps, frames are about 0.017 seconds apart. At 120 fps, they are about 0.008 seconds apart. Browser seeking and video compression can affect the displayed frame.</p>
+  </dialog>
+
+  <input id="file-input" type="file" accept="video/*,.mov,.mp4,.m4v,.webm" hidden>
+  <input id="camera-input" type="file" accept="video/*" capture="environment" hidden>
+  <script type="module" src="./app.v1.mjs"></script>
+</body>
+</html>
