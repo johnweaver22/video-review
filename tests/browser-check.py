@@ -1,6 +1,8 @@
 """Exercise video review and offline reopening in a real browser."""
 import http.server
 import pathlib
+import os
+import json
 import subprocess
 import tempfile
 import threading
@@ -22,7 +24,7 @@ try:
             "-c:v", "libx264", "-preset", "ultrafast", "-bf", "2",
             "-g", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(clip)
         ], check=True)
-        browser = playwright.chromium.launch(args=[
+        browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=[
             "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"
         ])
         context = browser.new_context(viewport={"width": 1194, "height": 834}, has_touch=True)
@@ -80,11 +82,53 @@ try:
         assert not errors, errors
         print("PASS offline reload, video import and local frame indexing")
 
-        with page.expect_file_chooser() as chooser:
-            page.locator("#open-camera").click()
-        assert chooser.value.element.get_attribute("capture") == "environment"
-        chooser.value.set_files(str(clip))
-        page.locator("#save-recording").wait_for(state="visible")
+        # A deterministic camera source exercises the real browser encoder offline.
+        page.evaluate("""() => {
+          window.cameraRequests = [];
+          navigator.mediaDevices.getUserMedia = async ({video}) => {
+            window.cameraRequests.push(video);
+            const w = video.width.exact, h = video.height.exact, fps = video.frameRate.ideal;
+            const canvas = document.createElement('canvas');
+            canvas.width = fps === 120 ? 640 : w;
+            canvas.height = fps === 120 ? 360 : h;
+            const ctx = canvas.getContext('2d');
+            function paint() {
+              ctx.fillStyle = Math.floor(performance.now()/40)%2 ? 'blue' : 'white';
+              ctx.fillRect(0,0,64,64);
+            }
+            paint();
+            const stream = canvas.captureStream(fps);
+            const clock = setInterval(paint, 1000/fps);
+            window.cameraTrack = stream.getVideoTracks()[0];
+            const stop = cameraTrack.stop.bind(cameraTrack);
+            cameraTrack.stop = () => { clearInterval(clock); stop(); };
+            return stream;
+          };
+        }""")
+        page.locator("#open-camera").click()
+        page.wait_for_function("!document.querySelector('#record').disabled")
+        assert '3840 × 2160' in page.locator("#camera-status").inner_text()
+        assert page.evaluate("cameraRequests[0].frameRate.ideal") == 60
+        assert page.evaluate("cameraRequests[0].facingMode.exact") == "environment"
+        page.locator("#camera-fps").select_option("120")
+        page.wait_for_function("document.querySelector('#camera-status').textContent.includes('did not supply')")
+        assert page.locator("#record").is_disabled()
+        assert page.evaluate("cameraTrack.readyState") == "ended"
+        page.locator("#camera-resolution").select_option("1920")
+        page.locator("#camera-fps").select_option("30")
+        page.wait_for_function("!document.querySelector('#record').disabled")
+        page.locator("#record").click()
+        page.wait_for_timeout(2400)
+        page.locator("#record").click()
+        page.locator("#save-recording").wait_for(state="visible", timeout=10000)
+        assert page.evaluate("cameraTrack.readyState") == "ended"
+        encoded = page.locator("#review-video").evaluate("""async v =>
+          Array.from(new Uint8Array(await (await fetch(v.src)).arrayBuffer()))""")
+        saved = pathlib.Path(scratch)/'recorded.mp4'
+        saved.write_bytes(bytes(encoded))
+        info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(saved)]))["streams"][0]
+        assert (info["width"],info["height"]) == (1920,1080), info
+        print("PASS camera selectors, rejected downgrade, MP4 recording and offline review", flush=True)
         frame = page.locator("#video-frame").bounding_box()
         x = frame["x"] + frame["width"] / 2
         y = frame["y"] + frame["height"] / 2

@@ -7,7 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 names = [
     "index.html", "styles.v1.css", "app.v1.mjs", "core.v1.mjs",
-    "frame-worker.v1.mjs", "frames.v1.mjs", "logo.v1.svg", "manifest.webmanifest",
+    "camera.v2.mjs", "frame-worker.v1.mjs", "frames.v1.mjs", "logo.v1.svg", "manifest.webmanifest",
     "icon-180.png", "icon-192.png", "icon-512.png",
 ]
 assets = [root / name for name in sorted(names)]

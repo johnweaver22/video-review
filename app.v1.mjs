@@ -1,3 +1,4 @@
+import { setupCamera } from './camera.v2.mjs';
 import { clamp, formatTime, FrameTable, VideoStopwatch } from './core.v1.mjs';
 
 const $ = id => document.getElementById(id);
@@ -73,7 +74,7 @@ requestAnimationFrame(animationTick);
 
 async function openVideo(file, recorded = false) {
   if (!file || state.opening) return;
-  if (state.recorded && !state.saved && state.file &&
+  if (!recorded && state.recorded && !state.saved && state.file &&
       !window.confirm('Replace this review? Use Save recording first if you want to keep the current recording.')) return;
   video.pause();
   state.opening = true;
@@ -170,6 +171,7 @@ async function openVideo(file, recorded = false) {
   } catch {
     manualFrameStep();
   }
+  return true;
 }
 
 function manualFrameStep() {
@@ -487,10 +489,6 @@ $('file-input').addEventListener('change', event => {
   openVideo(event.target.files[0]);
   event.target.value = '';
 });
-$('camera-input').addEventListener('change', event => {
-  openVideo(event.target.files[0], true);
-  event.target.value = '';
-});
 $('help-open').addEventListener('click', () => {
   video.pause();
   $('help-dialog').showModal();
@@ -501,12 +499,15 @@ async function acquireWakeLock() {
   try { state.wakeLock = await navigator.wakeLock.request('screen'); } catch {}
 }
 
-for (const id of ['open-camera', 'empty-record']) {
-  $(id).addEventListener('click', () => {
+setupCamera({
+  beforeOpen() {
+    if (state.opening) return false;
+    if (state.recorded && !state.saved && !confirm('Replace the current unsaved recording if you record a new clip?')) return false;
     video.pause();
-    $('camera-input').click();
-  });
-}
+    return true;
+  },
+  review: file => openVideo(file, true)
+});
 
 document.addEventListener('keydown', event => {
   if (!state.ready || event.defaultPrevented || event.isComposing ||
