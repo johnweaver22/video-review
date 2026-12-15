@@ -42,7 +42,7 @@ export function setupCamera({ beforeOpen, review }) {
         let next;
         for (const [w,h] of [[width,height],[height,width]]) {
           try {
-            next = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+            next = await navigator.mediaDevices.getUserMedia({ audio: true, video: {
               ...constraints, width: {exact:w}, height: {exact:h}
             } });
             break;
@@ -72,7 +72,7 @@ export function setupCamera({ beforeOpen, review }) {
         release();
         status.textContent = err.name === 'OverconstrainedError' ?
           'This rear camera cannot supply that combination here. Choose another resolution or frame rate.' :
-          err.name === 'NotAllowedError' ? 'Allow camera access in Safari settings, then reopen the camera.' : err.message;
+          err.name === 'NotAllowedError' ? 'Allow camera and microphone access, then reopen the camera.' : err.message;
       }
     });
   }

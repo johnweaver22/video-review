@@ -1,7 +1,7 @@
-const RELEASE = 'ca6efdb4dd083f2c';
+const RELEASE = '950ebe0a8361caf9';
 const HASHES = {
   "app.v1.mjs": "561a64856d311adc7d94c8bb7444907a1f0206c182d7991add3ba609bc32a284",
-  "camera.v2.mjs": "71de63981943b0766ca62145ef7957ac017f0ea20f98362b97c8b7dee9c93048",
+  "camera.v2.mjs": "fc27a0b9ffd5950544ecfc5680e06a807e94ce3d77c88ac0eb2b8b6d35f369a8",
   "core.v1.mjs": "594cf7bb3e4068aaace43c552ed024b9e1b5b3a9effb0f1c47d43fe5175fb013",
   "frame-worker.v1.mjs": "8afd07df2b192930cb347d081d92cad40b590f52affde2292f89a9335aeacb6a",
   "frames.v1.mjs": "30b96a4094622c7413cd6f64e1e30dad71ff96704146f370702677d4d0c08065",

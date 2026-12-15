@@ -116,6 +116,9 @@ try:
         assert page.evaluate("cameraTrack.readyState") == "ended"
         page.locator("#camera-resolution").select_option("1920")
         page.locator("#camera-fps").select_option("30")
+        page.wait_for_function("document.querySelector('#camera-status').textContent.includes('1920 × 1080')")
+        page.locator("#camera-resolution").select_option("3840")
+        page.locator("#camera-fps").select_option("60")
         page.wait_for_function("!document.querySelector('#record').disabled")
         page.locator("#record").click()
         page.wait_for_timeout(2400)
@@ -127,7 +130,7 @@ try:
         saved = pathlib.Path(scratch)/'recorded.mp4'
         saved.write_bytes(bytes(encoded))
         info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(saved)]))["streams"][0]
-        assert (info["width"],info["height"]) == (1920,1080), info
+        assert (info["width"],info["height"]) == (3840,2160), info
         print("PASS camera selectors, rejected downgrade, MP4 recording and offline review", flush=True)
         frame = page.locator("#video-frame").bounding_box()
         x = frame["x"] + frame["width"] / 2
